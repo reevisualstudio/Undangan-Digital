@@ -40,6 +40,8 @@ button.sm{padding:6px 10px;font-size:13px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--wine);color:#fff;padding:10px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
 .toast.on{opacity:1}
 label{display:block;font-weight:600;margin:0 0 6px}
+select{width:100%;padding:10px 12px;border:1.5px solid var(--gold);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:#f3e0c4;color:var(--wine);margin-left:6px}
 </style>
 </head>
 <body>
@@ -47,9 +49,9 @@ label{display:block;font-weight:600;margin:0 0 6px}
 
 <div id="login" class="card" hidden style="margin-top:40px">
   <h1>Admin Undangan</h1>
-  <p class="muted">Masuk dengan akun admin dari Supabase.</p>
+  <p class="muted">Masuk dengan username dan password admin.</p>
   <div style="display:grid;gap:10px">
-    <input id="em" type="email" placeholder="Email" autocomplete="username">
+    <input id="em" type="text" placeholder="Username atau email" autocomplete="username" autocapitalize="none">
     <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
     <button class="pri" id="btnLogin">Masuk</button>
   </div>
@@ -58,12 +60,13 @@ label{display:block;font-weight:600;margin:0 0 6px}
 
 <div id="app" hidden>
   <div class="top">
-    <h1>Admin Ari &amp; Nindi</h1>
-    <button class="sm" id="btnOut">Keluar</button>
+    <div><h1>Admin Ari &amp; Nindi</h1><div class="muted" id="who"></div></div>
+    <div class="row"><button class="sm" id="btnPw">Ganti password</button><button class="sm" id="btnOut">Keluar</button></div>
   </div>
   <div class="tabs">
     <button id="tabT" class="on">Tamu &amp; Link</button>
     <button id="tabU">Ucapan &amp; Doa</button>
+    <button id="tabA" hidden>Akses Admin</button>
   </div>
 
   <div id="pT">
@@ -103,6 +106,29 @@ label{display:block;font-weight:600;margin:0 0 6px}
       <div id="lU" style="margin-top:6px"></div>
     </div>
   </div>
+  <div id="pA" hidden>
+    <div class="card">
+      <h2>Buat akses admin baru</h2>
+      <div style="display:grid;gap:10px">
+        <div><label for="au">Username</label><input id="au" placeholder="contoh: panitia1" autocapitalize="none" autocomplete="off"></div>
+        <div><label for="ap">Password (min. 8 karakter)</label>
+          <div class="row"><input id="ap" type="text" placeholder="Password" autocomplete="off"><button class="sm" id="btnGen">Acak</button></div></div>
+        <div><label for="ar">Peran</label>
+          <select id="ar"><option value="admin">Pengelola: kelola tamu, lihat dan hapus ucapan</option><option value="staff">Staf: kelola tamu, hanya lihat ucapan</option></select></div>
+        <button class="pri" id="btnMk">Buat akun</button>
+      </div>
+      <div id="mk" hidden style="margin-top:12px;background:#f3e0c4;border-radius:10px;padding:12px">
+        <div class="nm">Akun berhasil dibuat</div>
+        <pre id="mkt" style="white-space:pre-wrap;word-break:break-word;margin:8px 0;font:inherit"></pre>
+        <p class="err" id="mkw" hidden></p>
+        <button class="sm" id="btnCp">Salin akses</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Daftar akses admin (<span id="cA">0</span>)</h2>
+      <div id="lA"></div>
+    </div>
+  </div>
 </div>
 
 </div>
@@ -114,7 +140,9 @@ var $=function(i){return document.getElementById(i)};
 function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},2200)}
 if(!window.SB_URL||!window.supabase){document.body.textContent='Konfigurasi Supabase belum benar. Periksa config.js.';return}
 var sb=supabase.createClient(window.SB_URL,window.SB_KEY);
-var BASE=location.origin+'/',tamu=[],ucp=[];
+var BASE_EMAIL='reevisualstudio@gmail.com',BASE=location.origin+'/',tamu=[],ucp=[],admins=[],me=null;
+var RL={owner:'Pemilik',admin:'Pengelola',staff:'Staf'};
+function toEmail(u){u=u.trim();if(u.indexOf('@')>-1)return u;var p=BASE_EMAIL.split('@');return p[0]+'+'+u.toLowerCase()+'@'+p[1]}
 var TPL="Kepada Yth. {nama}\n\nDengan penuh sukacita kami mengundang Bapak/Ibu/Saudara/i untuk hadir di pernikahan Ari & Nindi.\n\nMinggu, 17 Januari 2027\nPukul 10.30 - 13.30 WIB\nVator Pacific Atrium, Cibinong\n\nBuka undangan digital kami di:\n{link}\n\nTerima kasih atas doa dan restunya.";
 try{$('tpl').value=localStorage.getItem('tpl')||TPL}catch(e){$('tpl').value=TPL}
 $('tpl').oninput=function(){try{localStorage.setItem('tpl',$('tpl').value)}catch(e){}};
@@ -130,23 +158,31 @@ function fmt(d){try{return new Date(d).toLocaleString('id-ID',{day:'numeric',mon
 function btn(t,cls,fn){var b=document.createElement('button');b.textContent=t;b.className=cls||'sm';b.onclick=fn;return b}
 
 /* ---- login ---- */
-function showLogin(){$('login').hidden=false;$('app').hidden=true}
-function showApp(){$('login').hidden=true;$('app').hidden=false;loadT();loadU()}
+function showLogin(){$('login').hidden=false;$('app').hidden=true;me=null}
+function boot(){sb.auth.getUser().then(function(r){var u=r.data&&r.data.user;if(!u){showLogin();return}
+  sb.from('admin_roles').select('username,role').eq('user_id',u.id).maybeSingle().then(function(x){
+    if(x.error||!x.data){$('lerr').textContent='Akun ini belum punya akses admin.';$('lerr').hidden=false;sb.auth.signOut().then(showLogin);return}
+    me={id:u.id,username:x.data.username,role:x.data.role};showApp()})})}
+function showApp(){$('login').hidden=true;$('app').hidden=false;
+  $('who').textContent='Masuk sebagai '+me.username+' ('+(RL[me.role]||me.role)+')';
+  $('tabA').hidden=me.role!=='owner';tab('T');loadT();loadU();if(me.role==='owner')loadA()}
 $('btnLogin').onclick=function(){
   var b=$('btnLogin');b.disabled=true;$('lerr').hidden=true;
-  sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value}).then(function(r){
+  sb.auth.signInWithPassword({email:toEmail($('em').value),password:$('pw').value}).then(function(r){
     b.disabled=false;
-    if(r.error){$('lerr').textContent='Gagal masuk: '+(r.error.message||'coba lagi')+(r.error.message==='Invalid login credentials'?' (email atau password salah)':'');$('lerr').hidden=false;return}
-    $('pw').value='';showApp();
+    if(r.error){$('lerr').textContent='Gagal masuk: '+(r.error.message==='Invalid login credentials'?'username atau password salah.':r.error.message);$('lerr').hidden=false;return}
+    $('pw').value='';boot();
   });
 };
 $('pw').onkeydown=function(e){if(e.key==='Enter')$('btnLogin').click()};
 $('btnOut').onclick=function(){sb.auth.signOut().then(showLogin)};
-sb.auth.getSession().then(function(r){r.data.session?showApp():showLogin()});
+$('btnPw').onclick=function(){var p=prompt('Password baru (minimal 8 karakter):');if(!p)return;if(p.length<8){toast('Minimal 8 karakter');return}
+  sb.auth.updateUser({password:p}).then(function(r){toast(r.error?'Gagal: '+r.error.message:'Password diganti')})};
+sb.auth.getSession().then(function(r){r.data.session?boot():showLogin()});
 
 /* ---- tabs ---- */
-$('tabT').onclick=function(){$('tabT').classList.add('on');$('tabU').classList.remove('on');$('pT').hidden=false;$('pU').hidden=true};
-$('tabU').onclick=function(){$('tabU').classList.add('on');$('tabT').classList.remove('on');$('pT').hidden=true;$('pU').hidden=false;loadU()};
+function tab(k){['T','U','A'].forEach(function(x){$('tab'+x).classList.toggle('on',x===k);$('p'+x).hidden=x!==k});if(k==='U')loadU();if(k==='A')loadA()}
+$('tabT').onclick=function(){tab('T')};$('tabU').onclick=function(){tab('U')};$('tabA').onclick=function(){tab('A')};
 
 /* ---- tamu ---- */
 function loadT(){sb.from('tamu').select('*').order('created_at',{ascending:false}).then(function(r){
@@ -204,7 +240,7 @@ function renderU(){
     var m=document.createElement('div');m.className='msg';m.textContent=u.ucapan;
     l.appendChild(n);l.appendChild(s);l.appendChild(m);
     var a=document.createElement('div');a.className='acts';
-    a.appendChild(btn('Hapus','sm del',function(){
+    if(me&&(me.role==='owner'||me.role==='admin'))a.appendChild(btn('Hapus','sm del',function(){
       if(!confirm('Hapus ucapan dari "'+u.nama+'"?'))return;
       sb.from('ucapan').delete().eq('id',u.id).then(function(r){if(r.error){toast('Gagal menghapus');return}toast('Ucapan dihapus');loadU()})}));
     it.appendChild(l);it.appendChild(a);L.appendChild(it);
@@ -219,6 +255,52 @@ $('btnCsv').onclick=function(){
   var csv='\ufeff'+rows.map(function(r){return r.map(q).join(',')}).join('\r\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='rekap-ucapan-ari-nindi.csv';document.body.appendChild(a);a.click();a.remove();
 };
+
+/* ---- akses admin (pemilik) ---- */
+function loadA(){if(!me||me.role!=='owner')return;sb.from('admin_roles').select('*').order('created_at',{ascending:true}).then(function(r){
+  if(r.error){toast('Gagal memuat akses: '+r.error.message);return}admins=r.data||[];renderA()})}
+function renderA(){var L=$('lA');L.textContent='';$('cA').textContent=admins.length;
+  admins.forEach(function(a){
+    var it=document.createElement('div');it.className='item';
+    var l=document.createElement('div');var n=document.createElement('div');n.className='nm';n.textContent=a.username;
+    if(a.user_id===me.id){var t=document.createElement('span');t.className='tag';t.textContent='Anda';n.appendChild(t)}
+    var s=document.createElement('div');s.className='sub';s.textContent='Dibuat '+fmt(a.created_at);
+    l.appendChild(n);l.appendChild(s);
+    var ac=document.createElement('div');ac.className='acts';
+    if(a.role==='owner'){var t2=document.createElement('span');t2.className='tag';t2.textContent='Pemilik';ac.appendChild(t2)}
+    else{
+      var sel=document.createElement('select');sel.style.width='auto';
+      [['admin','Pengelola'],['staff','Staf']].forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];if(o[0]===a.role)op.selected=true;sel.appendChild(op)});
+      sel.onchange=function(){sb.from('admin_roles').update({role:sel.value}).eq('user_id',a.user_id).then(function(r){toast(r.error?'Gagal mengubah peran':'Peran diubah');loadA()})};
+      ac.appendChild(sel);
+      ac.appendChild(btn('Cabut akses','sm del',function(){
+        if(!confirm('Cabut akses "'+a.username+'"? Orang ini tidak bisa masuk admin lagi.'))return;
+        sb.from('admin_roles').delete().eq('user_id',a.user_id).then(function(r){toast(r.error?'Gagal mencabut':'Akses dicabut');loadA()})}));
+    }
+    it.appendChild(l);it.appendChild(ac);L.appendChild(it);
+  });
+}
+$('btnGen').onclick=function(){var c='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='',a=new Uint32Array(10);crypto.getRandomValues(a);for(var i=0;i<10;i++)s+=c[a[i]%c.length];$('ap').value=s};
+$('btnMk').onclick=function(){
+  var un=$('au').value.trim().toLowerCase(),pw=$('ap').value,rl=$('ar').value;
+  if(!/^[a-z0-9._]{3,20}$/.test(un)){toast('Username 3-20 karakter: huruf kecil, angka, titik, garis bawah');return}
+  if(pw.length<8){toast('Password minimal 8 karakter');return}
+  var b=$('btnMk');b.disabled=true;
+  var sb2=supabase.createClient(window.SB_URL,window.SB_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'sb-tmp-create'}});
+  sb2.auth.signUp({email:toEmail(un),password:pw}).then(function(r){
+    if(r.error){b.disabled=false;toast('Gagal: '+r.error.message);return}
+    var u=r.data&&r.data.user;
+    if(!u||!u.identities||!u.identities.length){b.disabled=false;toast('Username sudah dipakai');return}
+    sb.from('admin_roles').insert({user_id:u.id,username:un,role:rl}).then(function(x){
+      b.disabled=false;
+      if(x.error){toast('Akun dibuat tetapi peran gagal: '+x.error.message);return}
+      $('mkt').textContent='Link: '+BASE+'admin.html\nUsername: '+un+'\nPassword: '+pw+'\nPeran: '+(RL[rl]||rl);
+      $('mkw').hidden=!!r.data.session;if(!r.data.session)$('mkw').textContent='Akun belum aktif: matikan "Confirm email" di Supabase (Authentication > Sign In / Providers > Email) lalu buat ulang akun ini.';
+      $('mk').hidden=false;$('au').value='';$('ap').value='';loadA();
+    });
+  });
+};
+$('btnCp').onclick=function(){copy($('mkt').textContent,'Akses tersalin')};
 })();
 </script>
 </body>
