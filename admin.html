@@ -7,6 +7,8 @@
 <meta name="theme-color" content="#4a2410">
 <title>Admin Undangan Ari &amp; Nindi</title>
 <script src="config.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <style>
 :root{--wine:#4a2410;--rose:#b5651d;--gold:#8a5a1e;--cream:#f6ead8;--card:#fffaf2;--ink:#2b180c;--bad:#b3261e;--ok:#2f6b2f}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -111,6 +113,7 @@ pre{white-space:pre-wrap;word-break:break-word;margin:8px 0;font:inherit;font-si
     </div>
     <div class="card">
       <div class="rowb"><h2>Daftar tamu (<span id="cT">0</span>)</h2><button class="btn sm" id="btnAll">Salin semua</button></div>
+      <p class="hint" style="margin-top:0">Daftar ini hanya terlihat oleh akun Anda.</p>
       <input id="qT" placeholder="Cari nama tamu">
       <div id="lT" style="margin-top:6px"></div>
     </div>
@@ -120,7 +123,7 @@ pre{white-space:pre-wrap;word-break:break-word;margin:8px 0;font:inherit;font-si
   <div id="vU" class="view" hidden>
     <div class="card">
       <div class="rowb"><h2>Ucapan masuk (<span id="cU">0</span>)</h2></div>
-      <div class="row" style="margin-bottom:10px"><button class="btn sm" id="btnRef">Muat ulang</button><button class="btn sm" id="btnCsv">Unduh CSV</button></div>
+      <div class="row" style="margin-bottom:10px"><button class="btn sm" id="btnRef">Muat ulang</button><button class="btn sm" id="btnCsv">Unduh CSV</button><button class="btn sm pri" id="btnPdf">Unduh PDF</button></div>
       <input id="qU" placeholder="Cari nama atau isi ucapan">
       <div id="lU" style="margin-top:6px"></div>
     </div>
@@ -129,7 +132,7 @@ pre{white-space:pre-wrap;word-break:break-word;margin:8px 0;font:inherit;font-si
   <!-- MEDIA -->
   <div id="vM" class="view" hidden>
     <div class="card"><h2>Foto Dashboard</h2><p class="hint" style="margin-top:-4px">Tiga foto utama di panel Dashboard.</p><div id="mP"></div></div>
-    <div class="card"><h2>Galeri Pengantin</h2><p class="hint" style="margin-top:-4px">Enam foto kecil di bawah foto mempelai wanita.</p><div id="mG"></div></div>
+    <div class="card"><h2>Galeri Pengantin</h2><p class="hint" style="margin-top:-4px">Enam foto persegi kecil di bawah foto mempelai wanita.</p><div id="mG"></div></div>
     <div class="card"><h2>Musik</h2><div id="mS"></div></div>
   </div>
 
@@ -310,9 +313,34 @@ $('btnCsv').onclick=function(){
   var a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='rekap-ucapan-ari-nindi.csv';document.body.appendChild(a);a.click();a.remove();
 };
 
+$('btnPdf').onclick=function(){
+  if(!ucp.length){toast('Belum ada ucapan');return}
+  if(!window.jspdf||!window.jspdf.jsPDF){toast('Pustaka PDF belum termuat. Periksa internet lalu muat ulang halaman.');return}
+  var doc=new window.jspdf.jsPDF({unit:'pt',format:'a4'});
+  if(typeof doc.autoTable!=='function'){toast('Pustaka tabel PDF belum termuat. Muat ulang halaman.');return}
+  function tx(s){return String(s==null?'':s).replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u2026/g,'...').replace(/\r/g,'').replace(/[^\n\u0020-\u00FF]/g,'')}
+  var W=doc.internal.pageSize.getWidth(),Ht=doc.internal.pageSize.getHeight();
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(74,36,16);doc.text('Rekap Ucapan & Doa',W/2,46,{align:'center'});
+  doc.setFontSize(12);doc.text('Pernikahan Ari & Nindi',W/2,64,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90,90,90);
+  doc.text('Dicetak: '+fdt(new Date())+' WIB   |   Total: '+ucp.length+' ucapan',W/2,80,{align:'center'});
+  var rows=ucp.slice().reverse().map(function(u,i){return [String(i+1),tx(fdt(u.created_at)),tx(u.nama),tx(u.wa),tx(u.ucapan)]});
+  doc.autoTable({
+    startY:94,margin:{left:36,right:36,bottom:40},
+    head:[['No','Waktu','Nama','WhatsApp','Ucapan & Doa']],body:rows,
+    styles:{font:'helvetica',fontSize:9,cellPadding:5,valign:'top',overflow:'linebreak',textColor:[43,24,12],lineColor:[214,190,150],lineWidth:.4},
+    headStyles:{fillColor:[74,36,16],textColor:[255,255,255],halign:'center',fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[250,243,232]},
+    columnStyles:{0:{cellWidth:28,halign:'center'},1:{cellWidth:80},2:{cellWidth:88},3:{cellWidth:82},4:{cellWidth:'auto'}},
+    didDrawPage:function(){doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,120,120);
+      doc.text('Halaman '+doc.internal.getCurrentPageInfo().pageNumber,W/2,Ht-18,{align:'center'})}
+  });
+  doc.save('rekap-ucapan-ari-nindi.pdf');
+};
+
 /* ---------- media ---------- */
 var PH=[{k:'foto_berdua',l:'Foto berdua (paling atas)',ar:2/3},{k:'foto_pria',l:'Foto mempelai pria',ar:.75},{k:'foto_wanita',l:'Foto mempelai wanita',ar:.75}];
-var GAL=[1,2,3,4,5,6].map(function(i){return {k:'galeri_'+i,l:'Foto galeri '+i,ar:.75}});
+var GAL=[1,2,3,4,5,6].map(function(i){return {k:'galeri_'+i,l:'Foto galeri '+i,ar:1}});
 function pubUrl(p){return SBU+'/storage/v1/object/public/media/'+p}
 function loadM(){rpc('site_config').then(function(c){cfg=c||{};renderM()}).catch(function(){toast('Gagal memuat media')})}
 function upload(blob,ext,type){
@@ -410,7 +438,7 @@ function renderA(){var L=$('lA');L.textContent='';$('cA').textContent=accts.leng
           if(r.error){toast('Password minimal 6 karakter');return}
           copy('Link: '+BASE+'admin.html\nUsername: '+a.username+'\nPassword: '+p,'Password diganti. Akses tersalin')}).catch(function(e){toast('Gagal: '+errTxt(e))})}));
       ac.appendChild(mb('Hapus akun','sm dng',function(){
-        if(!confirm('Hapus akun "'+a.username+'"? Orang ini tidak bisa masuk lagi.'))return;
+        if(!confirm('Hapus akun "'+a.username+'"? Orang ini tidak bisa masuk lagi dan daftar tamu miliknya ikut terhapus.'))return;
         A('acct_delete',{p_id:a.id}).then(function(){toast('Akun dihapus');loadA()}).catch(function(e){toast('Gagal: '+errTxt(e))})}));
       it.appendChild(ac)}
     L.appendChild(it)})}
