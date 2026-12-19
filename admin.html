@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin Undangan Ari &amp; Nindi</title>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--wine:#4a2410;--rose:#b5651d;--cream:#f6ead8;--gold:#8a5a1e;--ink:#2b180c}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--cream);color:var(--ink);font-size:15px}
+[hidden]{display:none!important}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+h1{font-family:Georgia,serif;color:var(--wine);font-size:22px;margin:0}
+h2{font-family:Georgia,serif;color:var(--wine);font-size:17px;margin:0 0 10px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.card{background:#fffaf2;border:1.5px solid var(--gold);border-radius:14px;padding:14px;margin-bottom:12px}
+input,textarea{width:100%;padding:10px 12px;border:1.5px solid var(--gold);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+textarea{resize:vertical}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1.5px solid var(--gold);background:#fff;color:var(--wine);padding:8px 12px;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+button.pri{background:linear-gradient(135deg,var(--rose),var(--wine));color:#fff;border:0}
+button.del{color:#9a2b1a;border-color:#9a2b1a}
+button.sm{padding:6px 10px;font-size:13px}
+.tabs{display:flex;gap:8px;margin:12px 0}
+.tabs button{flex:1}
+.tabs button.on{background:var(--wine);color:#fff;border-color:var(--wine)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>input{flex:1;min-width:140px}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #8a5a1e33}
+.item:last-child{border:0}
+.nm{font-weight:700;word-break:break-word}
+.sub{font-size:13px;opacity:.75;margin-top:2px}
+.msg{white-space:pre-wrap;word-break:break-word;margin-top:4px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.muted{opacity:.7;font-size:13px}
+.err{color:#9a2b1a;font-size:14px;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--wine);color:#fff;padding:10px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+label{display:block;font-weight:600;margin:0 0 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="login" class="card" hidden style="margin-top:40px">
+  <h1>Admin Undangan</h1>
+  <p class="muted">Masuk dengan akun admin dari Supabase.</p>
+  <div style="display:grid;gap:10px">
+    <input id="em" type="email" placeholder="Email" autocomplete="username">
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+    <button class="pri" id="btnLogin">Masuk</button>
+  </div>
+  <p class="err" id="lerr" hidden></p>
+</div>
+
+<div id="app" hidden>
+  <div class="top">
+    <h1>Admin Ari &amp; Nindi</h1>
+    <button class="sm" id="btnOut">Keluar</button>
+  </div>
+  <div class="tabs">
+    <button id="tabT" class="on">Tamu &amp; Link</button>
+    <button id="tabU">Ucapan &amp; Doa</button>
+  </div>
+
+  <div id="pT">
+    <div class="card">
+      <h2>Tambah tamu</h2>
+      <label for="nn">Satu nama per baris</label>
+      <textarea id="nn" rows="4" placeholder="Bapak Budi&#10;Ibu Siti&#10;Keluarga Bapak Andi"></textarea>
+      <div class="row" style="margin-top:8px"><button class="pri" id="btnAdd">Tambah</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Pesan undangan WhatsApp</h2>
+      <p class="muted" style="margin-top:0">Pakai {nama} dan {link} di dalam pesan. Tersimpan otomatis di browser ini.</p>
+      <textarea id="tpl" rows="9"></textarea>
+    </div>
+
+    <div class="card">
+      <div class="top" style="margin-bottom:8px">
+        <h2 style="margin:0">Daftar tamu (<span id="cT">0</span>)</h2>
+        <button class="sm" id="btnAll">Salin semua link</button>
+      </div>
+      <input id="qT" placeholder="Cari nama tamu">
+      <div id="lT" style="margin-top:6px"></div>
+    </div>
+  </div>
+
+  <div id="pU" hidden>
+    <div class="card">
+      <div class="top" style="margin-bottom:8px">
+        <h2 style="margin:0">Ucapan masuk (<span id="cU">0</span>)</h2>
+        <div class="row">
+          <button class="sm" id="btnRef">Muat ulang</button>
+          <button class="sm" id="btnCsv">Unduh CSV</button>
+        </div>
+      </div>
+      <input id="qU" placeholder="Cari nama atau isi ucapan">
+      <div id="lU" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},2200)}
+if(!window.SB_URL||!window.supabase){document.body.textContent='Konfigurasi Supabase belum benar. Periksa config.js.';return}
+var sb=supabase.createClient(window.SB_URL,window.SB_KEY);
+var BASE=location.origin+'/',tamu=[],ucp=[];
+var TPL="Kepada Yth. {nama}\n\nDengan penuh sukacita kami mengundang Bapak/Ibu/Saudara/i untuk hadir di pernikahan Ari & Nindi.\n\nMinggu, 17 Januari 2027\nPukul 10.30 - 13.30 WIB\nVator Pacific Atrium, Cibinong\n\nBuka undangan digital kami di:\n{link}\n\nTerima kasih atas doa dan restunya.";
+try{$('tpl').value=localStorage.getItem('tpl')||TPL}catch(e){$('tpl').value=TPL}
+$('tpl').oninput=function(){try{localStorage.setItem('tpl',$('tpl').value)}catch(e){}};
+
+function linkOf(n){return BASE+'?to='+encodeURIComponent(n)}
+function msgOf(n){return $('tpl').value.split('{nama}').join(n).split('{link}').join(linkOf(n))}
+function copy(t,ok){
+  var done=function(){toast(ok||'Tersalin')};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(function(){fb()})}else fb();
+  function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){prompt('Salin manual:',t)}a.remove()}
+}
+function fmt(d){try{return new Date(d).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function btn(t,cls,fn){var b=document.createElement('button');b.textContent=t;b.className=cls||'sm';b.onclick=fn;return b}
+
+/* ---- login ---- */
+function showLogin(){$('login').hidden=false;$('app').hidden=true}
+function showApp(){$('login').hidden=true;$('app').hidden=false;loadT();loadU()}
+$('btnLogin').onclick=function(){
+  var b=$('btnLogin');b.disabled=true;$('lerr').hidden=true;
+  sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value}).then(function(r){
+    b.disabled=false;
+    if(r.error){$('lerr').textContent='Email atau password salah.';$('lerr').hidden=false;return}
+    $('pw').value='';showApp();
+  });
+};
+$('pw').onkeydown=function(e){if(e.key==='Enter')$('btnLogin').click()};
+$('btnOut').onclick=function(){sb.auth.signOut().then(showLogin)};
+sb.auth.getSession().then(function(r){r.data.session?showApp():showLogin()});
+
+/* ---- tabs ---- */
+$('tabT').onclick=function(){$('tabT').classList.add('on');$('tabU').classList.remove('on');$('pT').hidden=false;$('pU').hidden=true};
+$('tabU').onclick=function(){$('tabU').classList.add('on');$('tabT').classList.remove('on');$('pT').hidden=true;$('pU').hidden=false;loadU()};
+
+/* ---- tamu ---- */
+function loadT(){sb.from('tamu').select('*').order('created_at',{ascending:false}).then(function(r){
+  if(r.error){toast('Gagal memuat tamu: '+r.error.message);return}
+  tamu=r.data||[];renderT()})}
+function renderT(){
+  var q=$('qT').value.trim().toLowerCase(),L=$('lT');L.textContent='';
+  var rows=tamu.filter(function(t){return !q||t.nama.toLowerCase().indexOf(q)>-1});
+  $('cT').textContent=tamu.length;
+  if(!rows.length){var p=document.createElement('p');p.className='muted';p.textContent=tamu.length?'Tidak ada hasil.':'Belum ada tamu. Tambahkan di atas.';L.appendChild(p);return}
+  rows.forEach(function(t){
+    var it=document.createElement('div');it.className='item';
+    var l=document.createElement('div');
+    var n=document.createElement('div');n.className='nm';n.textContent=t.nama;
+    var s=document.createElement('div');s.className='sub';s.textContent=linkOf(t.nama);
+    l.appendChild(n);l.appendChild(s);
+    var a=document.createElement('div');a.className='acts';
+    a.appendChild(btn('Salin link','sm',function(){copy(linkOf(t.nama),'Link tersalin')}));
+    a.appendChild(btn('WhatsApp','sm',function(){window.open('https://wa.me/?text='+encodeURIComponent(msgOf(t.nama)),'_blank')}));
+    a.appendChild(btn('Hapus','sm del',function(){
+      if(!confirm('Hapus tamu "'+t.nama+'"?'))return;
+      sb.from('tamu').delete().eq('id',t.id).then(function(r){if(r.error){toast('Gagal menghapus');return}toast('Tamu dihapus');loadT()})}));
+    it.appendChild(l);it.appendChild(a);L.appendChild(it);
+  });
+}
+$('qT').oninput=renderT;
+$('btnAdd').onclick=function(){
+  var have={};tamu.forEach(function(t){have[t.nama.toLowerCase()]=1});
+  var names=[];$('nn').value.split('\n').forEach(function(x){x=x.trim().slice(0,80);if(x&&!have[x.toLowerCase()]){have[x.toLowerCase()]=1;names.push({nama:x})}});
+  if(!names.length){toast('Tidak ada nama baru');return}
+  var b=$('btnAdd');b.disabled=true;
+  sb.from('tamu').insert(names).then(function(r){b.disabled=false;
+    if(r.error){toast('Gagal menambah: '+r.error.message);return}
+    $('nn').value='';toast(names.length+' tamu ditambahkan');loadT()});
+};
+$('btnAll').onclick=function(){
+  if(!tamu.length){toast('Belum ada tamu');return}
+  copy(tamu.slice().reverse().map(function(t){return t.nama+'\t'+linkOf(t.nama)}).join('\n'),'Semua link tersalin');
+};
+
+/* ---- ucapan ---- */
+function loadU(){sb.from('ucapan').select('*').order('created_at',{ascending:false}).then(function(r){
+  if(r.error){toast('Gagal memuat ucapan: '+r.error.message);return}
+  ucp=r.data||[];renderU()})}
+function renderU(){
+  var q=$('qU').value.trim().toLowerCase(),L=$('lU');L.textContent='';
+  var rows=ucp.filter(function(u){return !q||(u.nama+' '+u.ucapan).toLowerCase().indexOf(q)>-1});
+  $('cU').textContent=ucp.length;
+  if(!rows.length){var p=document.createElement('p');p.className='muted';p.textContent=ucp.length?'Tidak ada hasil.':'Belum ada ucapan masuk.';L.appendChild(p);return}
+  rows.forEach(function(u){
+    var it=document.createElement('div');it.className='item';
+    var l=document.createElement('div');l.style.flex='1';
+    var n=document.createElement('div');n.className='nm';n.textContent=u.nama;
+    var s=document.createElement('div');s.className='sub';s.textContent=(u.wa||'')+' · '+fmt(u.created_at);
+    var m=document.createElement('div');m.className='msg';m.textContent=u.ucapan;
+    l.appendChild(n);l.appendChild(s);l.appendChild(m);
+    var a=document.createElement('div');a.className='acts';
+    a.appendChild(btn('Hapus','sm del',function(){
+      if(!confirm('Hapus ucapan dari "'+u.nama+'"?'))return;
+      sb.from('ucapan').delete().eq('id',u.id).then(function(r){if(r.error){toast('Gagal menghapus');return}toast('Ucapan dihapus');loadU()})}));
+    it.appendChild(l);it.appendChild(a);L.appendChild(it);
+  });
+}
+$('qU').oninput=renderU;
+$('btnRef').onclick=loadU;
+$('btnCsv').onclick=function(){
+  if(!ucp.length){toast('Belum ada data');return}
+  var q=function(s){s=String(s==null?'':s);if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  var rows=[['No','Waktu','Nama','No. WhatsApp','Ucapan & Doa']].concat(ucp.slice().reverse().map(function(u,i){return [i+1,fmt(u.created_at),u.nama,u.wa,u.ucapan]}));
+  var csv='\ufeff'+rows.map(function(r){return r.map(q).join(',')}).join('\r\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='rekap-ucapan-ari-nindi.csv';document.body.appendChild(a);a.click();a.remove();
+};
+})();
+</script>
+</body>
+</html>
