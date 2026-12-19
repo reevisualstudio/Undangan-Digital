@@ -136,7 +136,7 @@ $('btnLogin').onclick=function(){
   var b=$('btnLogin');b.disabled=true;$('lerr').hidden=true;
   sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value}).then(function(r){
     b.disabled=false;
-    if(r.error){$('lerr').textContent='Email atau password salah.';$('lerr').hidden=false;return}
+    if(r.error){$('lerr').textContent='Gagal masuk: '+(r.error.message||'coba lagi')+(r.error.message==='Invalid login credentials'?' (email atau password salah)':'');$('lerr').hidden=false;return}
     $('pw').value='';showApp();
   });
 };
