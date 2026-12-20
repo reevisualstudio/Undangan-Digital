@@ -136,6 +136,20 @@ pre{white-space:pre-wrap;word-break:break-word;margin:8px 0;font:inherit;font-si
     <div class="card"><h2>Musik</h2><div id="mS"></div></div>
   </div>
 
+  <!-- BOOTH -->
+  <div id="vB" class="view" hidden>
+    <div class="card">
+      <h2>Tambah frame booth</h2>
+      <p class="hint" style="margin-top:-4px">Unggah gambar frame rasio 2:3 (kertas 4R) yang punya tepat 6 kotak putih polos. Posisi kotak foto terdeteksi otomatis. Pengunjung bisa memilih tema ini di panel Booth.</p>
+      <input type="file" id="bfile" accept="image/*" hidden>
+      <button class="btn pri block" id="btnBf" style="margin-top:0">Pilih file frame</button>
+    </div>
+    <div class="card">
+      <h2>Daftar frame (<span id="cB">0</span>)</h2>
+      <div id="lB"></div>
+    </div>
+  </div>
+
   <!-- AKUN -->
   <div id="vA" class="view" hidden>
     <div class="card">
@@ -169,6 +183,7 @@ pre{white-space:pre-wrap;word-break:break-word;margin:8px 0;font:inherit;font-si
     <button class="on" data-k="T"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.500-6s6.500 2.400 6.500 6"/><path d="M16 4.500a3.500 3.500 0 0 1 0 7M18 14c2.200.8 3.500 2.700 3.500 6"/></svg>Tamu</button>
     <button data-k="U"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Ucapan</button>
     <button data-k="M"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>Media</button>
+    <button data-k="B"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/></svg>Booth</button>
     <button data-k="A"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-7 8-7s8 3 8 7"/></svg>Akun</button>
   </nav>
 </main>
@@ -210,7 +225,7 @@ var RL={owner:'Pemilik',admin:'Admin'};
 function gotoLogin(){token=null;me=null;try{localStorage.removeItem('adm_t')}catch(e){}$('login').hidden=false;$('main').hidden=true}
 function enter(){$('login').hidden=true;$('main').hidden=false;
   $('who').textContent='Masuk sebagai '+me.username+' ('+(RL[me.role]||me.role)+')';
-  $('ownA').hidden=me.role!=='owner';tab('T');loadT();loadU();loadM();if(me.role==='owner')loadA()}
+  $('ownA').hidden=me.role!=='owner';tab('T');loadT();loadU();loadM();loadB();if(me.role==='owner')loadA()}
 $('btnLogin').onclick=function(){
   var b=$('btnLogin');b.disabled=true;$('lerr').hidden=true;
   rpc('admin_login',{p_username:$('lu').value,p_password:$('lp').value}).then(function(r){
@@ -227,9 +242,9 @@ $('btnOut').onclick=function(){if(token)rpc('admin_logout',{p_token:token}).catc
   token=t;rpc('admin_me',{p_token:t}).then(function(r){me={username:r.username,role:r.role};enter()}).catch(gotoLogin)})();
 
 /* ---------- tab ---------- */
-function tab(k){['T','U','M','A'].forEach(function(x){$('v'+x).hidden=x!==k});
+function tab(k){['T','U','M','B','A'].forEach(function(x){$('v'+x).hidden=x!==k});
   document.querySelectorAll('.bn button').forEach(function(b){b.classList.toggle('on',b.dataset.k===k)});window.scrollTo(0,0)}
-document.querySelectorAll('.bn button').forEach(function(b){b.onclick=function(){tab(b.dataset.k);if(b.dataset.k==='U')loadU();if(b.dataset.k==='M')loadM()}});
+document.querySelectorAll('.bn button').forEach(function(b){b.onclick=function(){tab(b.dataset.k);if(b.dataset.k==='U')loadU();if(b.dataset.k==='M')loadM();if(b.dataset.k==='B')loadB()}});
 
 /* ---------- sheet ---------- */
 function sheet(node){var b=$('sbox');b.textContent='';b.appendChild(node);$('sheet').hidden=false}
@@ -416,6 +431,79 @@ function cropDlg(file,ar,done){
       o.toBlob(function(b){closeSheet();if(!b){toast('Gagal memproses foto');return}done(b)},'image/jpeg',.88)}));
     w.appendChild(r);sheet(w);draw(c);
   }).catch(function(){toast('Foto tidak bisa dibaca')});
+}
+
+/* ---------- booth (frame) ---------- */
+var frames=[];
+function fUrl(p){return /^incoming\//.test(p)?SBU+'/storage/v1/object/public/media/'+p:p}
+function loadB(){rpc('booth_list').then(function(d){frames=d||[];renderB()}).catch(function(){toast('Gagal memuat frame')})}
+function renderB(){var L=$('lB');L.textContent='';$('cB').textContent=frames.length;
+  if(!frames.length){L.appendChild(el('p','muted','Belum ada frame. Undangan memakai frame bawaan.'));return}
+  frames.forEach(function(f){
+    var r=el('div','mi'),th=el('div','th'),im=new Image();im.src=fUrl(f.path);im.alt=f.nama;th.appendChild(im);
+    var t=el('div','t');t.appendChild(el('div','nm',f.nama));t.appendChild(el('div','sub',f.w+' × '+f.h+' px · 6 kotak foto'));
+    var b=el('div','b');
+    b.appendChild(mb('Hapus','sm dng',function(){
+      if(!confirm('Hapus frame "'+f.nama+'"? Frame ini tidak akan tampil lagi di panel Booth.'))return;
+      A('frame_delete',{p_id:f.id}).then(function(){toast('Frame dihapus');loadB()}).catch(function(e){toast('Gagal: '+errTxt(e))})}));
+    t.appendChild(b);r.appendChild(th);r.appendChild(t);L.appendChild(r)})}
+function loadImg(file){return window.createImageBitmap?createImageBitmap(file,{imageOrientation:'from-image'}):new Promise(function(res,rej){var im=new Image();im.onload=function(){res(im)};im.onerror=rej;im.src=window.URL.createObjectURL(file)})}
+function detectBoxes(cv){
+  var w=cv.width,h=cv.height,d=cv.getContext('2d').getImageData(0,0,w,h).data,N=w*h,m=new Uint8Array(N),p=0,i;
+  for(i=0;i<N;i++,p+=4)m[i]=(d[p]>=250&&d[p+1]>=250&&d[p+2]>=250)?1:0;
+  var lab=new Int32Array(N),stack=new Int32Array(N),out=[],id=0,s;
+  for(s=0;s<N;s++){
+    if(!m[s]||lab[s])continue;id++;var sp=0,minx=w,maxx=0,miny=h,maxy=0,area=0;stack[sp++]=s;lab[s]=id;
+    while(sp){var q=stack[--sp],x=q%w,y=(q-x)/w;area++;
+      if(x<minx)minx=x;if(x>maxx)maxx=x;if(y<miny)miny=y;if(y>maxy)maxy=y;
+      if(x>0&&m[q-1]&&!lab[q-1]){lab[q-1]=id;stack[sp++]=q-1}
+      if(x<w-1&&m[q+1]&&!lab[q+1]){lab[q+1]=id;stack[sp++]=q+1}
+      if(y>0&&m[q-w]&&!lab[q-w]){lab[q-w]=id;stack[sp++]=q-w}
+      if(y<h-1&&m[q+w]&&!lab[q+w]){lab[q+w]=id;stack[sp++]=q+w}}
+    var bw=maxx-minx+1,bh=maxy-miny+1;
+    if(bw>w*.12&&bh>h*.08&&area/(bw*bh)>.85)out.push({x:minx,y:miny,w:bw,h:bh,id:id});
+  }
+  out.sort(function(a,b){var ra=Math.round(a.y/(h*.05)),rb=Math.round(b.y/(h*.05));return ra-rb||a.x-b.x});
+  var r=0;if(out.length){var f=out[0];for(var t=0;t<80;t++){if(lab[(f.y+t)*w+(f.x+t)]===f.id){r=Math.round(t/0.2929);break}}}
+  return {boxes:out.map(function(b){return [b.x,b.y,b.w,b.h]}),r:Math.max(0,Math.min(80,r))};
+}
+$('btnBf').onclick=function(){$('bfile').click()};
+$('bfile').onchange=function(){
+  var f=this.files&&this.files[0];this.value='';if(!f)return;
+  if(!/^image\//.test(f.type)){toast('Pilih file gambar');return}
+  busy(true,'Membaca frame…');
+  loadImg(f).then(function(im){
+    var iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,ratio=iw/ih;
+    if(ratio<.62||ratio>.72){busy(false);toast('Rasio frame harus 2:3 (kertas 4R). File ini '+iw+'×'+ih+' px.');return}
+    var k=Math.min(1,1200/iw),w=Math.round(iw*k),h2=Math.round(ih*k),c=document.createElement('canvas');
+    c.width=w;c.height=h2;c.getContext('2d').drawImage(im,0,0,w,h2);
+    var det=detectBoxes(c);busy(false);
+    if(det.boxes.length!==6){toast('Terdeteksi '+det.boxes.length+' kotak putih. Frame harus punya tepat 6 kotak putih polos.');return}
+    frameDlg(c,det,f.name);
+  }).catch(function(){busy(false);toast('File tidak bisa dibaca')});
+};
+function frameDlg(c,det,fname){
+  var pv=document.createElement('canvas'),k=360/c.width;pv.width=360;pv.height=Math.round(c.height*k);pv.className='cv';pv.style.cursor='default';
+  var x=pv.getContext('2d');x.drawImage(c,0,0,pv.width,pv.height);x.lineWidth=2;x.strokeStyle='#d6361f';x.fillStyle='#d6361f';x.font='bold 16px sans-serif';
+  det.boxes.forEach(function(b,i){x.strokeRect(b[0]*k,b[1]*k,b[2]*k,b[3]*k);x.fillText(String(i+1),b[0]*k+8,b[1]*k+22)});
+  var w=el('div');w.appendChild(el('h2',null,'Periksa frame'));
+  w.appendChild(el('p','hint','Terdeteksi 6 kotak foto (garis merah). Foto pengunjung akan masuk ke kotak bernomor 1 sampai 6.'));
+  w.appendChild(pv);
+  var nm=el('input');nm.maxLength=40;nm.value=fname.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim().slice(0,40);
+  w.appendChild(el('label',null,'Nama tema'));w.appendChild(nm);
+  var r=el('div','row');r.style.marginTop='14px';
+  r.appendChild(mb('Batal','',closeSheet));
+  r.appendChild(mb('Simpan frame','pri',function(){
+    var name=nm.value.trim();if(!name){toast('Isi nama tema');return}
+    busy(true,'Mengunggah frame…');
+    c.toBlob(function(blob){
+      if(!blob){busy(false);toast('Gagal memproses gambar');return}
+      upload(blob,'jpg','image/jpeg').then(function(path){
+        return A('frame_add',{p_nama:name,p_path:path,p_w:c.width,p_h:c.height,p_boxes:det.boxes,p_r:det.r})
+      }).then(function(){busy(false);closeSheet();toast('Frame ditambahkan');loadB()}).catch(function(e){busy(false);toast('Gagal: '+errTxt(e))});
+    },'image/jpeg',.92);
+  }));
+  w.appendChild(r);sheet(w);
 }
 
 /* ---------- akun ---------- */
