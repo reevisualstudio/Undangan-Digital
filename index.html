@@ -284,6 +284,30 @@ nav button{color:var(--ink)}nav button.on{color:var(--inv)}
 .kf{transition:width 1.4s cubic-bezier(.22,1,.36,1)}
 .phone:has(.cover.open) .kf{width:15%;max-width:62px}
 </style>
+<style>
+/* sudut membulat */
+nav{border-radius:36px;padding:8px}nav button,nav button.on{border-radius:28px}
+.in,.cin,.tc,.edb,#exp div{border-radius:30px}.ft,.upl,.ld,.stage,#edc,#svimg,.final img,.bank{border-radius:20px}
+.cd div,.gi,.gb input,.gb textarea,.thumbs .rb,.tm,.tm img,.hint,#sv .edb img{border-radius:16px}
+.btn,.btn.alt,.cp{border-radius:40px}#mus{border-radius:50%}
+.frm,.gal .frm{border-radius:24px}.ph,.gal .ph{border-radius:18px}.gal .frm{border-radius:18px}.gal .ph{border-radius:13px}
+/* perpindahan halus */
+.panel{filter:none;transition:opacity 1.1s ease,transform 1.3s cubic-bezier(.22,1,.36,1)}
+.panel.on{transition-delay:.15s}
+#p1,#p2,#p3,#p4,#p5{--tx:0px;--ty:24px;--sc:.98}
+nav button{transition:background .6s ease,color .6s ease}
+.on .rise{animation-duration:1.4s}
+/* swipe dashboard */
+.panel.scr{scroll-snap-type:none;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+.rv{transform:translateY(30px) scale(.985);transition:opacity 1.8s ease,transform 2s cubic-bezier(.16,1,.3,1)}
+.hint{animation-duration:2.8s}
+/* bintang jatuh */
+.shoot{display:none}
+.stars{position:absolute;inset:0;overflow:hidden;pointer-events:none;transition:opacity 1s}.lt .stars{opacity:0}
+.stars i{position:absolute;width:150px;height:2px;border-radius:2px;opacity:0;rotate:-35deg;background:linear-gradient(90deg,#fff,#fff8 30%,transparent);animation:jatuh linear infinite}
+.stars i::before{content:"";position:absolute;left:0;top:-2px;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 10px 4px #fff,0 0 24px 9px #dfe8ff99}
+@keyframes jatuh{0%{transform:translateX(0);opacity:0}4%{opacity:1}22%{opacity:1}30%,100%{transform:translateX(-520px);opacity:0}}
+</style>
 </head>
 <body>
 <div class="phone" id="phone">
@@ -703,6 +727,15 @@ document.querySelectorAll('nav button').forEach(function(b){b.addEventListener('
 document.querySelectorAll('.in,.cin,.tc').forEach(function(e){
  if(e.classList.contains('tc')){e.classList.add('deco');e.insertAdjacentHTML('beforeend','<i class="fc tl"></i><i class="fc br"></i>')}
  e.insertAdjacentHTML('beforeend','<i class="pk"></i>')});
+</script>
+<script>
+(function(){
+function hujan(host,before){var d=document.createElement('div');d.className='stars';
+ [[4,70,0,5],[18,105,1.6,6.5],[2,35,3.1,7],[40,110,4.4,5.5],[58,90,2.3,8],[12,55,5.7,6]].forEach(function(a){var i=document.createElement('i');i.style.cssText='top:'+a[0]+'%;left:'+a[1]+'%;animation-delay:'+a[2]+'s;animation-duration:'+a[3]+'s';d.appendChild(i)});
+ host.insertBefore(d,before)}
+var c=document.getElementById('cover');hujan(c,c.firstChild);
+hujan(document.getElementById('phone'),document.getElementById('app'));
+})();
 </script>
 </body>
 </html>
